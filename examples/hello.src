@@ -1,0 +1,2 @@
+// Default Axiom program. Run with: cargo run
+emit "Hello from Axiom!";

@@ -1,3 +1,4 @@
+
 mod core;
 mod emitter;
 mod ir;
@@ -5,77 +6,320 @@ mod lexer;
 mod parser;
 mod runtime;
 
-use std::fs;
+use std::{
+    env, fs,
+    path::{Path, PathBuf},
+    process::{Command, ExitCode},
+};
+
 use emitter::Emitter;
-use ir::IRGenerator;
+use ir::{IRGenerator, IRProgram};
 use lexer::Lexer;
 use parser::Parser;
 use runtime::WindowsRuntimeEmitter;
 
-fn main() {
-    println!("=========================================================");
-    println!("  Axiom Compiler (Windows x64 Native Modular Runtime)    ");
-    println!("=========================================================");
+const VERSION: &str = env!("CARGO_PKG_VERSION");
 
-    let source_path = "source.txt";
-    let user_asm = "user_output.asm";
-    let runtime_asm = "axiom_rt.asm";
-    let bundled_asm = "bundled_output.asm";
+fn help() {
+    println!(
+        r#"
+ZUNO — Native Programming Language
 
-    // 1. Initialize the dedicated Windows Runtime Emitter
-    let rt = WindowsRuntimeEmitter::new();
-    println!("[1/4] Target Runtime: Windows x86-64 (kernel32.dll direct)");
+USAGE:
+    zuno <command> <file.zuno>
 
-    // 2. Read and parse user code
-    println!("[2/4] Reading '{}'...", source_path);
-    let source = fs::read_to_string(source_path)
-        .unwrap_or_else(|_| panic!("Failed to read source file: {}", source_path));
+COMMANDS:
+    build <file>                 Compile to native executable
+    run <file>                   Compile and execute
+    check <file>                 Check source without building
+    inspect <file> --stage ast   Inspect abstract syntax tree
+    inspect <file> --stage ir    Inspect intermediate representation
+    clean                        Remove generated build files
+    help                         Show this help
+    --version                    Show version
 
-    let mut lexer = Lexer::new(&source);
-    let tokens = lexer.tokenize();
-    let mut parser = Parser::new(tokens);
-    let ast = parser.parse_program();
+EXAMPLES:
+    zuno build examples/hello.zuno
+    zuno run examples/hello.zuno
+    zuno check examples/hello.zuno
+    zuno inspect examples/hello.zuno --stage ast
+    zuno inspect examples/hello.zuno --stage ir
+"#
+    );
+}
 
-    // 3. Generate 3-Address Intermediate Representation
-    println!("[3/4] Generating 3-Address Code (IR)...");
-    let mut ir_gen = IRGenerator::new();
-    let ir = ir_gen.generate_program(ast);
+fn read_source(path: &Path) -> Result<String, String> {
+    if path.extension().and_then(|ext| ext.to_str()) != Some("zuno") {
+        return Err(format!(
+            "expected a .zuno source file, got '{}'",
+            path.display()
+        ));
+    }
 
-    // 4. Emit assembly using decoupled architecture
-    println!("[4/4] Emitting Assembly Files...");
-    let emitter = Emitter::new(&rt);
+    if !path.is_file() {
+        return Err(format!("file not found: {}", path.display()));
+    }
 
-    // Mode A: User code object (Zero kernel instructions, calls __axiom_claim/__axiom_purge)
+    fs::read_to_string(path)
+        .map_err(|error| format!("cannot read '{}': {error}", path.display()))
+}
+
+fn compile_to_ir(source: &str) -> Result<(Vec<core::ASTNode>, IRProgram), String> {
+    let tokens = Lexer::new(source).tokenize();
+    let ast = Parser::new(tokens).parse_program();
+
+    let ir = IRGenerator::new().generate_program(ast.clone());
+
+    Ok((ast, ir))
+}
+
+fn output_paths(source_path: &Path) -> Result<(PathBuf, PathBuf), String> {
+    let stem = source_path
+        .file_stem()
+        .and_then(|name| name.to_str())
+        .ok_or("invalid source filename")?;
+
+    let build_dir = PathBuf::from("build");
+
+    fs::create_dir_all(&build_dir)
+        .map_err(|error| format!("cannot create build directory: {error}"))?;
+
+    Ok((
+        build_dir.join(format!("{stem}.asm")),
+        build_dir.join(format!("{stem}.exe")),
+    ))
+}
+
+fn emit_assembly(ir: &IRProgram, asm_path: &Path) -> Result<(), String> {
+    let runtime = WindowsRuntimeEmitter::new();
+    let emitter = Emitter::new(&runtime);
+
     emitter
-        .emit_user_code_only(&ir, user_asm)
-        .expect("Failed to write user assembly output");
+        .emit_bundled_to_file(ir, &asm_path.to_string_lossy())
+        .map_err(|error| format!("assembly generation failed: {error}"))
+}
 
-    // Mode B: Standalone runtime library object (Emitted by its dedicated runtime emitter)
-    emitter
-        .emit_runtime_library_only(runtime_asm)
-        .expect("Failed to write runtime assembly output");
+fn tool_exists(name: &str) -> bool {
+    #[cfg(windows)]
+    let command = "where.exe";
 
-    // Mode C: Bundled single-file (for simple single-command assembly)
-    emitter
-        .emit_bundled_to_file(&ir, bundled_asm)
-        .expect("Failed to write bundled assembly output");
+    #[cfg(not(windows))]
+    let command = "which";
 
-    println!("=========================================================");
-    println!("SUCCESS! Output files created:");
-    println!("  1. {}   -> User code object (zero kernel instructions)", user_asm);
-    println!("  2. {}      -> Runtime library object (HeapAlloc/HeapFree/WriteFile)", runtime_asm);
-    println!("  3. {} -> Bundled single-file (ready to run)", bundled_asm);
-    println!("=========================================================");
-    println!();
-    println!("HOW TO ASSEMBLE AND LINK ON WINDOWS:");
-    println!("---------------------------------------------------------");
-    println!("Option 1: True Modular Separate Linking (C/C++ CRT style)");
-    println!("   nasm -f win64 {} -o user.obj", user_asm);
-    println!("   nasm -f win64 {} -o axiom_rt.obj", runtime_asm);
-    println!("   x86_64-w64-mingw32-gcc -nostdlib -e mainCRTStartup user.obj axiom_rt.obj -lkernel32 -o program.exe");
-    println!();
-    println!("Option 2: Single Bundled Build");
-    println!("   nasm -f win64 {} -o bundled.obj", bundled_asm);
-    println!("   x86_64-w64-mingw32-gcc -nostdlib -e mainCRTStartup bundled.obj -lkernel32 -o program.exe");
-    println!("=========================================================");
+    Command::new(command)
+        .arg(name)
+        .output()
+        .map(|output| output.status.success())
+        .unwrap_or(false)
+}
+
+fn native_build(asm: &Path, exe: &Path) -> Result<(), String> {
+    if !cfg!(windows) {
+        return Err(
+            "native executable generation currently supports Windows x64 only".into(),
+        );
+    }
+
+    if !tool_exists("nasm") {
+        return Err(format!(
+            "NASM is missing from PATH. Assembly generated at '{}'.",
+            asm.display()
+        ));
+    }
+
+    let linker = if tool_exists("lld-link") {
+        "lld-link"
+    } else if tool_exists("link") {
+        "link"
+    } else {
+        return Err(
+            "No linker found. Install LLVM lld-link or Visual Studio C++ Build Tools."
+                .into(),
+        );
+    };
+
+    let obj = exe.with_extension("obj");
+
+    let assembled = Command::new("nasm")
+        .arg("-f")
+        .arg("win64")
+        .arg(asm)
+        .arg("-o")
+        .arg(&obj)
+        .status()
+        .map_err(|error| format!("could not start NASM: {error}"))?;
+
+    if !assembled.success() {
+        return Err("NASM failed to assemble the program".into());
+    }
+
+    let linked = Command::new(linker)
+        .arg("/entry:mainCRTStartup")
+        .arg("/subsystem:console")
+        .arg("/nodefaultlib")
+        .arg(format!("/out:{}", exe.display()))
+        .arg(&obj)
+        .arg("kernel32.lib")
+        .status()
+        .map_err(|error| format!("could not start linker: {error}"))?;
+
+    if !linked.success() {
+        return Err(
+            "linking failed. Check that Windows SDK libraries are available.".into(),
+        );
+    }
+
+    let _ = fs::remove_file(&obj);
+
+    println!("Executable generated: {}", exe.display());
+
+    Ok(())
+}
+
+fn source_argument(args: &[String]) -> Result<&Path, String> {
+    let filename = args
+        .get(1)
+        .ok_or("missing source file. Run 'zuno help'.")?;
+
+    Ok(Path::new(filename))
+}
+
+fn build(source_path: &Path) -> Result<PathBuf, String> {
+    let source = read_source(source_path)?;
+    let (_, ir) = compile_to_ir(&source)?;
+
+    let (asm, exe) = output_paths(source_path)?;
+
+    emit_assembly(&ir, &asm)?;
+
+    println!("Zuno: {}", source_path.display());
+    println!("Assembly generated: {}", asm.display());
+
+    native_build(&asm, &exe)?;
+
+    Ok(exe)
+}
+
+fn inspect(args: &[String]) -> Result<(), String> {
+    let path = source_argument(args)?;
+
+    let stage_index = args
+        .iter()
+        .position(|arg| arg == "--stage")
+        .ok_or("missing --stage ast|ir")?;
+
+    let stage = args
+        .get(stage_index + 1)
+        .ok_or("missing inspection stage")?;
+
+    let source = read_source(path)?;
+    let tokens = Lexer::new(&source).tokenize();
+    let ast = Parser::new(tokens).parse_program();
+
+    match stage.as_str() {
+        "ast" => {
+            println!("ZUNO ABSTRACT SYNTAX TREE\n");
+            println!("{ast:#?}");
+        }
+
+        "ir" => {
+            let ir = IRGenerator::new().generate_program(ast);
+
+            println!("ZUNO INTERMEDIATE REPRESENTATION\n");
+            println!("{ir:#?}");
+        }
+
+        _ => {
+            return Err(format!(
+                "unknown stage '{stage}'. Supported stages: ast, ir"
+            ));
+        }
+    }
+
+    Ok(())
+}
+
+fn execute(args: &[String]) -> Result<(), String> {
+    match args.first().map(String::as_str) {
+        None | Some("help" | "--help" | "-h") => {
+            help();
+            Ok(())
+        }
+
+        Some("--version" | "-V") => {
+            println!("zuno {VERSION}");
+            Ok(())
+        }
+
+        Some("build") => {
+            build(source_argument(args)?)?;
+            Ok(())
+        }
+
+        Some("run") => {
+            let exe = build(source_argument(args)?)?;
+
+            println!("\nRunning Zuno program...\n");
+
+            let status = Command::new(&exe)
+                .status()
+                .map_err(|error| format!("could not execute program: {error}"))?;
+
+            if !status.success() {
+                return Err(format!("program exited with status: {status}"));
+            }
+
+            Ok(())
+        }
+
+        Some("check") => {
+            let path = source_argument(args)?;
+            let source = read_source(path)?;
+
+            compile_to_ir(&source)?;
+
+            println!("OK: {} contains no compilation errors", path.display());
+
+            Ok(())
+        }
+
+        Some("inspect") => inspect(args),
+
+        Some("clean") => {
+            let build_dir = Path::new("build");
+
+            if build_dir.exists() {
+                fs::remove_dir_all(build_dir)
+                    .map_err(|error| format!("clean failed: {error}"))?;
+            }
+
+            println!("Build artifacts removed.");
+
+            Ok(())
+        }
+
+        Some(command) => Err(format!(
+            "unknown command '{command}'. Run 'zuno help'."
+        )),
+    }
+}
+
+fn main() -> ExitCode {
+    let args: Vec<String> = env::args().skip(1).collect();
+
+    std::panic::set_hook(Box::new(|_| {}));
+
+    match std::panic::catch_unwind(|| execute(&args)) {
+        Ok(Ok(())) => ExitCode::SUCCESS,
+
+        Ok(Err(error)) => {
+            eprintln!("error: {error}");
+            ExitCode::FAILURE
+        }
+
+        Err(_) => {
+            eprintln!("error: compiler failed while processing source");
+            ExitCode::FAILURE
+        }
+    }
 }
