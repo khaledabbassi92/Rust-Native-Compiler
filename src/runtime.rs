@@ -189,42 +189,40 @@ impl RuntimeEmitter for WindowsRuntimeEmitter {
         writeln!(file)?;
 
         // Print Integer: __axiom_print_int(rcx: i64)
+        // Use volatile registers only: RBX/RSI/RDI are nonvolatile on Win64.
         writeln!(file, "; __axiom_print_int(rcx: int64)")?;
         writeln!(file, "__axiom_print_int:")?;
         writeln!(file, "    push rbp")?;
         writeln!(file, "    mov rbp, rsp")?;
         writeln!(file, "    sub rsp, 48")?;
         writeln!(file, "    mov rax, rcx")?;
-        writeln!(file, "    lea rdi, [__axiom_print_buf + 31]")?;
-        writeln!(file, "    mov byte [rdi], 0")?;
-        writeln!(file, "    mov byte [rdi - 1], 10")?; // '\n'
-        writeln!(file, "    mov byte [rdi - 2], 13")?; // '\r'
-        writeln!(file, "    sub rdi, 2")?;
+        writeln!(file, "    lea r11, [__axiom_print_buf + 61]")?;
+        writeln!(file, "    mov byte [r11], 10")?;
+        writeln!(file, "    mov byte [r11 - 1], 13")?;
+        writeln!(file, "    sub r11, 1")?;
+        writeln!(file, "    mov byte [rbp - 8], 0")?;
         writeln!(file, "    test rax, rax")?;
-        writeln!(file, "    jns .int_pos")?;
+        writeln!(file, "    jns .int_digits")?;
         writeln!(file, "    neg rax")?;
-        writeln!(file, "    mov r8b, 1")?; // negative flag
-        writeln!(file, "    jmp .int_loop")?;
-        writeln!(file, ".int_pos:")?;
-        writeln!(file, "    xor r8b, r8b")?;
-        writeln!(file, ".int_loop:")?;
+        writeln!(file, "    mov byte [rbp - 8], 1")?;
+        writeln!(file, ".int_digits:")?;
         writeln!(file, "    xor edx, edx")?;
-        writeln!(file, "    mov rbx, 10")?;
-        writeln!(file, "    div rbx")?;
+        writeln!(file, "    mov r10, 10")?;
+        writeln!(file, "    div r10")?;
         writeln!(file, "    add dl, '0'")?;
-        writeln!(file, "    dec rdi")?;
-        writeln!(file, "    mov [rdi], dl")?;
+        writeln!(file, "    dec r11")?;
+        writeln!(file, "    mov [r11], dl")?;
         writeln!(file, "    test rax, rax")?;
-        writeln!(file, "    jnz .int_loop")?;
-        writeln!(file, "    test r8b, r8b")?;
-        writeln!(file, "    jz .int_write")?;
-        writeln!(file, "    dec rdi")?;
-        writeln!(file, "    mov byte [rdi], '-'")?;
+        writeln!(file, "    jnz .int_digits")?;
+        writeln!(file, "    cmp byte [rbp - 8], 0")?;
+        writeln!(file, "    je .int_write")?;
+        writeln!(file, "    dec r11")?;
+        writeln!(file, "    mov byte [r11], '-'")?;
         writeln!(file, ".int_write:")?;
-        writeln!(file, "    lea rax, [__axiom_print_buf + 31]")?;
-        writeln!(file, "    sub rax, rdi")?; // length in rax
+        writeln!(file, "    lea rax, [__axiom_print_buf + 62]")?;
+        writeln!(file, "    sub rax, r11")?;
         writeln!(file, "    mov rcx, [__axiom_hStdOut]")?;
-        writeln!(file, "    mov rdx, rdi")?;
+        writeln!(file, "    mov rdx, r11")?;
         writeln!(file, "    mov r8, rax")?;
         writeln!(file, "    lea r9, [__axiom_bytes_written]")?;
         writeln!(file, "    mov qword [rsp + 32], 0")?;
@@ -242,16 +240,16 @@ impl RuntimeEmitter for WindowsRuntimeEmitter {
         writeln!(file, "    sub rsp, 48")?;
         writeln!(file, "    test rcx, rcx")?;
         writeln!(file, "    jz .str_done")?;
-        writeln!(file, "    mov rsi, rcx")?;
+        writeln!(file, "    mov r10, rcx")?;
         writeln!(file, "    xor r8, r8")?;
         writeln!(file, ".str_len:")?;
-        writeln!(file, "    cmp byte [rsi + r8], 0")?;
+        writeln!(file, "    cmp byte [r10 + r8], 0")?;
         writeln!(file, "    je .str_write")?;
         writeln!(file, "    inc r8")?;
         writeln!(file, "    jmp .str_len")?;
         writeln!(file, ".str_write:")?;
         writeln!(file, "    mov rcx, [__axiom_hStdOut]")?;
-        writeln!(file, "    mov rdx, rsi")?;
+        writeln!(file, "    mov rdx, r10")?;
         writeln!(file, "    lea r9, [__axiom_bytes_written]")?;
         writeln!(file, "    mov qword [rsp + 32], 0")?;
         writeln!(file, "    call WriteFile")?;

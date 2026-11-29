@@ -17,6 +17,7 @@ impl<'a> Emitter<'a> {
     /// Mode A (True C/C++ style): Emit ONLY the user code to user.asm
     /// user.asm declares 'extern __axiom_claim', 'extern __axiom_purge', etc.
     /// The runtime is assembled separately into runtime.obj and linked!
+    #[allow(dead_code)]
     pub fn emit_user_code_only(&self, program: &IRProgram, filename: &str) -> io::Result<()> {
         let mut file = File::create(filename)?;
         let (registers, global_vars) = self.collect_global_symbols(program);
@@ -30,6 +31,7 @@ impl<'a> Emitter<'a> {
     }
 
     /// Mode B (Standalone Runtime Library): Emit ONLY the runtime to runtime.asm
+    #[allow(dead_code)]
     pub fn emit_runtime_library_only(&self, filename: &str) -> io::Result<()> {
         let mut file = File::create(filename)?;
         writeln!(file, "default rel")?;
@@ -76,6 +78,7 @@ impl<'a> Emitter<'a> {
         Ok(())
     }
 
+    #[allow(dead_code)]
     fn emit_user_preamble(&self, file: &mut File) -> io::Result<()> {
         writeln!(file, "; ===================================================================")?;
         writeln!(file, "; Axiom User Program Unit")?;
