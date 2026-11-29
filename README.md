@@ -1,26 +1,97 @@
 # Zuno
 
-Zuno is a native programming language compiler implemented in Rust. Rust is used to develop the compiler; users of the language will run the prebuilt `zuno` executable and do not need Rust or Cargo installed.
+Zuno is a native programming language compiler implemented in Rust. It uses Rust for compiler development and NASM x86-64 assembly for native code generation.
 
-## CLI
+## Requirements
+
+The following tools are required to build Zuno applications on Windows x86-64:
+
+- **Rust** – Compiler development and building Zuno from source.
+- **Cargo** – Rust package manager and build system.
+- **NASM** – Assembles generated x86-64 assembly.
+- **LLVM (LLD)** – Provides `lld-link` for linking native executables.
+- **Visual Studio Build Tools / Windows SDK** – Provides Windows development libraries required by the runtime.
+
+## Installation
+
+### 1. Install Rust and Cargo
+
+Download and install Rust using [rustup](https://rustup.rs/).
+
+Verify installation:
 
 ```powershell
-target\release\zuno.exe build examples/hello.zuno
-target\release\zuno.exe run examples/hello.zuno
-target\release\zuno.exe check examples/hello.zuno
-target\release\zuno.exe inspect examples/hello.zuno --stage ast
-target\release\zuno.exe inspect examples/hello.zuno --stage ir
-target\release\zuno.exe --version
+rustc --version
+cargo --version
 ```
 
-`inspect` currently supports `ast` and `ir`. `build` emits NASM x86-64 assembly and, on Windows, assembles and links it into `build/<source-name>.exe` when NASM and a supported linker are available. The current runtime backend targets Windows x86-64.
+### 2. Install NASM
 
-## Build the compiler from source
+Download NASM from [nasm.us](https://www.nasm.us/).
 
-Compiler contributors need Rust 1.85+ (edition 2024):
+Verify installation:
+
+```powershell
+nasm -v
+```
+
+### 3. Install LLVM
+
+Download LLVM from [LLVM Releases](https://github.com/llvm/llvm-project/releases).
+
+Ensure `lld-link` is available in your system PATH.
+
+Verify installation:
+
+```powershell
+lld-link --version
+```
+
+### 4. Install Windows SDK
+
+Install Visual Studio Build Tools with the Windows SDK component.
+
+This provides the Windows libraries required for native linking.
+
+## Build Zuno
+
+Clone the repository and navigate to its directory:
+
+```powershell
+git clone <repository-url>
+cd Zuno
+```
+
+Build the compiler:
 
 ```powershell
 cargo build --release
 ```
 
-The resulting CLI binary is `target/release/zuno.exe`. End users do not need the Rust toolchain; releases will distribute the compiled executable and required native toolchain components.
+The executable will be generated at:
+
+```text
+target/release/zuno.exe
+```
+
+## Running Zuno Applications
+
+```powershell
+# Build a native executable
+target\release\zuno.exe build examples/hello.zuno
+
+# Build and run a program
+target\release\zuno.exe run examples/hello.zuno
+
+# Check source code
+target\release\zuno.exe check examples/hello.zuno
+
+# Inspect AST
+target\release\zuno.exe inspect examples/hello.zuno --stage ast
+
+# Inspect IR
+target\release\zuno.exe inspect examples/hello.zuno --stage ir
+
+# Display version
+target\release\zuno.exe --version
+```
