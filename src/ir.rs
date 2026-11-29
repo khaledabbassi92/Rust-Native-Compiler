@@ -1,47 +1,158 @@
-use std::collections::HashMap;
 use crate::core::{ASTNode, LayoutDef, NodeKind, TokenType, Type};
+use std::collections::HashMap;
 
 #[derive(Debug, Clone)]
 pub enum IRInstruction {
-    LoadFloatConst { dest: usize, val: f64 },
-    LoadIntConst { dest: usize, val: i64 },
-    LoadStringConst { dest: usize, str_id: usize },
-    LoadBoolConst { dest: usize, val: bool },
-    LoadVar { dest: usize, name: String },
-    StoreVar { name: String, src: usize },
+    LoadFloatConst {
+        dest: usize,
+        val: f64,
+    },
+    LoadIntConst {
+        dest: usize,
+        val: i64,
+    },
+    LoadStringConst {
+        dest: usize,
+        str_id: usize,
+    },
+    LoadBoolConst {
+        dest: usize,
+        val: bool,
+    },
+    LoadVar {
+        dest: usize,
+        name: String,
+    },
+    StoreVar {
+        name: String,
+        src: usize,
+    },
 
-    Add { dest: usize, src1: usize, src2: usize, is_float: bool },
-    Sub { dest: usize, src1: usize, src2: usize, is_float: bool },
-    Mul { dest: usize, src1: usize, src2: usize, is_float: bool },
-    Div { dest: usize, src1: usize, src2: usize, is_float: bool },
-    Mod { dest: usize, src1: usize, src2: usize },
+    Add {
+        dest: usize,
+        src1: usize,
+        src2: usize,
+        is_float: bool,
+    },
+    Sub {
+        dest: usize,
+        src1: usize,
+        src2: usize,
+        is_float: bool,
+    },
+    Mul {
+        dest: usize,
+        src1: usize,
+        src2: usize,
+        is_float: bool,
+    },
+    Div {
+        dest: usize,
+        src1: usize,
+        src2: usize,
+        is_float: bool,
+    },
+    Mod {
+        dest: usize,
+        src1: usize,
+        src2: usize,
+    },
 
-    CmpEq { dest: usize, src1: usize, src2: usize, is_float: bool },
-    CmpNeq { dest: usize, src1: usize, src2: usize, is_float: bool },
-    CmpLt { dest: usize, src1: usize, src2: usize, is_float: bool },
-    CmpLte { dest: usize, src1: usize, src2: usize, is_float: bool },
-    CmpGt { dest: usize, src1: usize, src2: usize, is_float: bool },
-    CmpGte { dest: usize, src1: usize, src2: usize, is_float: bool },
+    CmpEq {
+        dest: usize,
+        src1: usize,
+        src2: usize,
+        is_float: bool,
+    },
+    CmpNeq {
+        dest: usize,
+        src1: usize,
+        src2: usize,
+        is_float: bool,
+    },
+    CmpLt {
+        dest: usize,
+        src1: usize,
+        src2: usize,
+        is_float: bool,
+    },
+    CmpLte {
+        dest: usize,
+        src1: usize,
+        src2: usize,
+        is_float: bool,
+    },
+    CmpGt {
+        dest: usize,
+        src1: usize,
+        src2: usize,
+        is_float: bool,
+    },
+    CmpGte {
+        dest: usize,
+        src1: usize,
+        src2: usize,
+        is_float: bool,
+    },
 
-    LogAnd { dest: usize, src1: usize, src2: usize },
-    LogOr { dest: usize, src1: usize, src2: usize },
-    LogNot { dest: usize, src: usize },
+    LogAnd {
+        dest: usize,
+        src1: usize,
+        src2: usize,
+    },
+    LogOr {
+        dest: usize,
+        src1: usize,
+        src2: usize,
+    },
+    LogNot {
+        dest: usize,
+        src: usize,
+    },
 
-    Emit { reg: usize, reg_type: Type },
+    Emit {
+        reg: usize,
+        reg_type: Type,
+    },
 
     Label(String),
     Jump(String),
-    JumpIfFalse { cond_reg: usize, label: String },
+    JumpIfFalse {
+        cond_reg: usize,
+        label: String,
+    },
 
-    Call { dest: Option<usize>, name: String, args: Vec<usize> },
+    Call {
+        dest: Option<usize>,
+        name: String,
+        args: Vec<usize>,
+    },
     Yield(Option<usize>),
 
-    ComputeAddr { dest: usize, var_name: String },
-    LoadDeref { dest: usize, ptr_reg: usize },
-    StoreDeref { ptr_reg: usize, val_reg: usize },
+    ComputeAddr {
+        dest: usize,
+        var_name: String,
+    },
+    LoadDeref {
+        dest: usize,
+        ptr_reg: usize,
+    },
+    StoreDeref {
+        ptr_reg: usize,
+        val_reg: usize,
+    },
 
-    ComputeFieldAddr { dest: usize, base_reg: usize, byte_offset: usize },
-    ComputeIndexAddr { dest: usize, base_reg: usize, index_reg: usize, elem_size: usize },
+    ComputeFieldAddr {
+        dest: usize,
+        base_reg: usize,
+        byte_offset: usize,
+    },
+    ComputeIndexAddr {
+        dest: usize,
+        base_reg: usize,
+        index_reg: usize,
+        elem_size: usize,
+    },
 }
 
 #[derive(Debug, Clone)]
@@ -128,17 +239,20 @@ impl IRGenerator {
         for node in ast {
             match node.kind {
                 NodeKind::LayoutDecl(_) => {}
-                NodeKind::ProcDecl { name, params, return_type, body } => {
+                NodeKind::ProcDecl {
+                    name,
+                    params,
+                    return_type,
+                    body,
+                } => {
                     self.generate_proc(name, params, return_type, body, &mut program);
                 }
-                _ => {
-                    main_nodes.push(node);
-                }
+                _ => main_nodes.push(node),
             }
         }
 
         for node in main_nodes {
-            self.generate_statement(&node, &mut program, false);
+            self.generate_statement(&node, &mut program);
         }
 
         program
@@ -170,7 +284,8 @@ impl IRGenerator {
         let param_list: Vec<(String, Type)> = params
             .into_iter()
             .map(|p| {
-                self.symbol_types.insert(p.name.clone(), p.param_type.clone());
+                self.symbol_types
+                    .insert(p.name.clone(), p.param_type.clone());
                 (p.name, p.param_type)
             })
             .collect();
@@ -183,25 +298,33 @@ impl IRGenerator {
         });
 
         for stmt in body {
-            self.generate_statement(&stmt, program, true);
+            self.generate_statement(&stmt, program);
         }
 
         self.in_proc = old_in_proc;
         self.symbol_types = old_symbols;
     }
 
-    fn generate_statement(&mut self, node: &ASTNode, program: &mut IRProgram, inside_proc: bool) {
+    fn generate_statement(&mut self, node: &ASTNode, program: &mut IRProgram) {
         match &node.kind {
-            NodeKind::SlotDecl { name, slot_type, value } => {
+            NodeKind::SlotDecl {
+                name,
+                slot_type,
+                value,
+            } => {
                 if let Some(val_node) = value {
                     let (val_reg, inferred_type) = self.generate_expression(val_node, program);
                     let actual_type = slot_type.clone().unwrap_or(inferred_type);
                     self.symbol_types.insert(name.clone(), actual_type);
+
                     if let Some(vr) = val_reg {
-                        self.emit_ins(program, IRInstruction::StoreVar {
-                            name: name.clone(),
-                            src: vr,
-                        });
+                        self.emit_ins(
+                            program,
+                            IRInstruction::StoreVar {
+                                name: name.clone(),
+                                src: vr,
+                            },
+                        );
                     }
                 } else if let Some(st) = slot_type {
                     self.symbol_types.insert(name.clone(), st.clone());
@@ -214,31 +337,33 @@ impl IRGenerator {
 
                 match &target.kind {
                     NodeKind::Identifier(name) => {
-                        self.emit_ins(program, IRInstruction::StoreVar {
-                            name: name.clone(),
-                            src: val_r,
-                        });
+                        self.emit_ins(
+                            program,
+                            IRInstruction::StoreVar {
+                                name: name.clone(),
+                                src: val_r,
+                            },
+                        );
                     }
                     NodeKind::Deref(inner) => {
                         let (ptr_reg, _) = self.generate_expression(inner, program);
-                        self.emit_ins(program, IRInstruction::StoreDeref {
-                            ptr_reg: ptr_reg.unwrap(),
-                            val_reg: val_r,
-                        });
+                        self.emit_ins(
+                            program,
+                            IRInstruction::StoreDeref {
+                                ptr_reg: ptr_reg.unwrap(),
+                                val_reg: val_r,
+                            },
+                        );
                     }
-                    NodeKind::FieldAccess { .. } => {
+                    NodeKind::FieldAccess { .. } | NodeKind::ArrayIndex { .. } => {
                         let (addr_reg, _) = self.generate_address(target, program);
-                        self.emit_ins(program, IRInstruction::StoreDeref {
-                            ptr_reg: addr_reg,
-                            val_reg: val_r,
-                        });
-                    }
-                    NodeKind::ArrayIndex { .. } => {
-                        let (addr_reg, _) = self.generate_address(target, program);
-                        self.emit_ins(program, IRInstruction::StoreDeref {
-                            ptr_reg: addr_reg,
-                            val_reg: val_r,
-                        });
+                        self.emit_ins(
+                            program,
+                            IRInstruction::StoreDeref {
+                                ptr_reg: addr_reg,
+                                val_reg: val_r,
+                            },
+                        );
                     }
                     _ => panic!("Invalid assignment target"),
                 }
@@ -247,23 +372,36 @@ impl IRGenerator {
             NodeKind::Emit(expr) => {
                 let (reg, expr_type) = self.generate_expression(expr, program);
                 if let Some(r) = reg {
-                    self.emit_ins(program, IRInstruction::Emit { reg: r, reg_type: expr_type });
+                    self.emit_ins(
+                        program,
+                        IRInstruction::Emit {
+                            reg: r,
+                            reg_type: expr_type,
+                        },
+                    );
                 }
             }
 
-            NodeKind::When { condition, then_branch, else_branch } => {
+            NodeKind::When {
+                condition,
+                then_branch,
+                else_branch,
+            } => {
                 let (cond_reg, _) = self.generate_expression(condition, program);
                 let c_reg = cond_reg.expect("Condition must return boolean value");
                 let else_label = self.new_label("else");
                 let end_label = self.new_label("end_when");
 
-                self.emit_ins(program, IRInstruction::JumpIfFalse {
-                    cond_reg: c_reg,
-                    label: else_label.clone(),
-                });
+                self.emit_ins(
+                    program,
+                    IRInstruction::JumpIfFalse {
+                        cond_reg: c_reg,
+                        label: else_label.clone(),
+                    },
+                );
 
                 for stmt in then_branch {
-                    self.generate_statement(stmt, program, inside_proc);
+                    self.generate_statement(stmt, program);
                 }
 
                 if else_branch.is_some() {
@@ -274,7 +412,7 @@ impl IRGenerator {
 
                 if let Some(eb) = else_branch {
                     for stmt in eb {
-                        self.generate_statement(stmt, program, inside_proc);
+                        self.generate_statement(stmt, program);
                     }
                     self.emit_ins(program, IRInstruction::Label(end_label));
                 }
@@ -287,13 +425,16 @@ impl IRGenerator {
                 self.emit_ins(program, IRInstruction::Label(start_label.clone()));
 
                 let (cond_reg, _) = self.generate_expression(condition, program);
-                self.emit_ins(program, IRInstruction::JumpIfFalse {
-                    cond_reg: cond_reg.unwrap(),
-                    label: end_label.clone(),
-                });
+                self.emit_ins(
+                    program,
+                    IRInstruction::JumpIfFalse {
+                        cond_reg: cond_reg.unwrap(),
+                        label: end_label.clone(),
+                    },
+                );
 
                 for stmt in body {
-                    self.generate_statement(stmt, program, inside_proc);
+                    self.generate_statement(stmt, program);
                 }
 
                 self.emit_ins(program, IRInstruction::Jump(start_label));
@@ -307,12 +448,13 @@ impl IRGenerator {
                 } else {
                     None
                 };
+
                 self.emit_ins(program, IRInstruction::Yield(r));
             }
 
             NodeKind::Block(stmts) => {
                 for s in stmts {
-                    self.generate_statement(s, program, inside_proc);
+                    self.generate_statement(s, program);
                 }
             }
 
@@ -324,7 +466,11 @@ impl IRGenerator {
         }
     }
 
-    fn generate_expression(&mut self, node: &ASTNode, program: &mut IRProgram) -> (Option<usize>, Type) {
+    fn generate_expression(
+        &mut self,
+        node: &ASTNode,
+        program: &mut IRProgram,
+    ) -> (Option<usize>, Type) {
         match &node.kind {
             NodeKind::Number(n) => {
                 let dest = self.new_register();
@@ -350,7 +496,13 @@ impl IRGenerator {
             NodeKind::Identifier(name) => {
                 let dest = self.new_register();
                 let sym_type = self.symbol_types.get(name).cloned().unwrap_or(Type::Int);
-                self.emit_ins(program, IRInstruction::LoadVar { dest, name: name.clone() });
+                self.emit_ins(
+                    program,
+                    IRInstruction::LoadVar {
+                        dest,
+                        name: name.clone(),
+                    },
+                );
                 (Some(dest), sym_type)
             }
             NodeKind::BinaryOp { left, op, right } => {
@@ -360,110 +512,255 @@ impl IRGenerator {
                 let is_float = l_type == Type::Num;
 
                 match op {
-                    TokenType::Plus => self.emit_ins(program, IRInstruction::Add { dest, src1: l_reg.unwrap(), src2: r_reg.unwrap(), is_float }),
-                    TokenType::Minus => self.emit_ins(program, IRInstruction::Sub { dest, src1: l_reg.unwrap(), src2: r_reg.unwrap(), is_float }),
-                    TokenType::Star => self.emit_ins(program, IRInstruction::Mul { dest, src1: l_reg.unwrap(), src2: r_reg.unwrap(), is_float }),
-                    TokenType::Slash => self.emit_ins(program, IRInstruction::Div { dest, src1: l_reg.unwrap(), src2: r_reg.unwrap(), is_float }),
-                    TokenType::Percent => self.emit_ins(program, IRInstruction::Mod { dest, src1: l_reg.unwrap(), src2: r_reg.unwrap() }),
+                    TokenType::Plus => self.emit_ins(
+                        program,
+                        IRInstruction::Add {
+                            dest,
+                            src1: l_reg.unwrap(),
+                            src2: r_reg.unwrap(),
+                            is_float,
+                        },
+                    ),
+                    TokenType::Minus => self.emit_ins(
+                        program,
+                        IRInstruction::Sub {
+                            dest,
+                            src1: l_reg.unwrap(),
+                            src2: r_reg.unwrap(),
+                            is_float,
+                        },
+                    ),
+                    TokenType::Star => self.emit_ins(
+                        program,
+                        IRInstruction::Mul {
+                            dest,
+                            src1: l_reg.unwrap(),
+                            src2: r_reg.unwrap(),
+                            is_float,
+                        },
+                    ),
+                    TokenType::Slash => self.emit_ins(
+                        program,
+                        IRInstruction::Div {
+                            dest,
+                            src1: l_reg.unwrap(),
+                            src2: r_reg.unwrap(),
+                            is_float,
+                        },
+                    ),
+                    TokenType::Percent => self.emit_ins(
+                        program,
+                        IRInstruction::Mod {
+                            dest,
+                            src1: l_reg.unwrap(),
+                            src2: r_reg.unwrap(),
+                        },
+                    ),
 
                     TokenType::EqualEqual => {
-                        self.emit_ins(program, IRInstruction::CmpEq { dest, src1: l_reg.unwrap(), src2: r_reg.unwrap(), is_float });
+                        self.emit_ins(
+                            program,
+                            IRInstruction::CmpEq {
+                                dest,
+                                src1: l_reg.unwrap(),
+                                src2: r_reg.unwrap(),
+                                is_float,
+                            },
+                        );
                         return (Some(dest), Type::Flag);
                     }
                     TokenType::BangEqual => {
-                        self.emit_ins(program, IRInstruction::CmpNeq { dest, src1: l_reg.unwrap(), src2: r_reg.unwrap(), is_float });
+                        self.emit_ins(
+                            program,
+                            IRInstruction::CmpNeq {
+                                dest,
+                                src1: l_reg.unwrap(),
+                                src2: r_reg.unwrap(),
+                                is_float,
+                            },
+                        );
                         return (Some(dest), Type::Flag);
                     }
                     TokenType::Less => {
-                        self.emit_ins(program, IRInstruction::CmpLt { dest, src1: l_reg.unwrap(), src2: r_reg.unwrap(), is_float });
+                        self.emit_ins(
+                            program,
+                            IRInstruction::CmpLt {
+                                dest,
+                                src1: l_reg.unwrap(),
+                                src2: r_reg.unwrap(),
+                                is_float,
+                            },
+                        );
                         return (Some(dest), Type::Flag);
                     }
                     TokenType::LessEqual => {
-                        self.emit_ins(program, IRInstruction::CmpLte { dest, src1: l_reg.unwrap(), src2: r_reg.unwrap(), is_float });
+                        self.emit_ins(
+                            program,
+                            IRInstruction::CmpLte {
+                                dest,
+                                src1: l_reg.unwrap(),
+                                src2: r_reg.unwrap(),
+                                is_float,
+                            },
+                        );
                         return (Some(dest), Type::Flag);
                     }
                     TokenType::Greater => {
-                        self.emit_ins(program, IRInstruction::CmpGt { dest, src1: l_reg.unwrap(), src2: r_reg.unwrap(), is_float });
+                        self.emit_ins(
+                            program,
+                            IRInstruction::CmpGt {
+                                dest,
+                                src1: l_reg.unwrap(),
+                                src2: r_reg.unwrap(),
+                                is_float,
+                            },
+                        );
                         return (Some(dest), Type::Flag);
                     }
                     TokenType::GreaterEqual => {
-                        self.emit_ins(program, IRInstruction::CmpGte { dest, src1: l_reg.unwrap(), src2: r_reg.unwrap(), is_float });
+                        self.emit_ins(
+                            program,
+                            IRInstruction::CmpGte {
+                                dest,
+                                src1: l_reg.unwrap(),
+                                src2: r_reg.unwrap(),
+                                is_float,
+                            },
+                        );
                         return (Some(dest), Type::Flag);
                     }
                     TokenType::AmpAmp => {
-                        self.emit_ins(program, IRInstruction::LogAnd { dest, src1: l_reg.unwrap(), src2: r_reg.unwrap() });
+                        self.emit_ins(
+                            program,
+                            IRInstruction::LogAnd {
+                                dest,
+                                src1: l_reg.unwrap(),
+                                src2: r_reg.unwrap(),
+                            },
+                        );
                         return (Some(dest), Type::Flag);
                     }
                     TokenType::PipePipe => {
-                        self.emit_ins(program, IRInstruction::LogOr { dest, src1: l_reg.unwrap(), src2: r_reg.unwrap() });
+                        self.emit_ins(
+                            program,
+                            IRInstruction::LogOr {
+                                dest,
+                                src1: l_reg.unwrap(),
+                                src2: r_reg.unwrap(),
+                            },
+                        );
                         return (Some(dest), Type::Flag);
                     }
                     _ => panic!("Unsupported binary operator {:?}", op),
                 }
+
                 (Some(dest), l_type)
             }
             NodeKind::UnaryOp { op, operand } => {
                 let (reg, op_type) = self.generate_expression(operand, program);
                 let dest = self.new_register();
+
                 match op {
                     TokenType::Bang => {
-                        self.emit_ins(program, IRInstruction::LogNot { dest, src: reg.unwrap() });
+                        self.emit_ins(
+                            program,
+                            IRInstruction::LogNot {
+                                dest,
+                                src: reg.unwrap(),
+                            },
+                        );
                         (Some(dest), Type::Flag)
                     }
                     TokenType::Minus => {
                         let zero = self.new_register();
+
                         if op_type == Type::Num {
-                            self.emit_ins(program, IRInstruction::LoadFloatConst { dest: zero, val: 0.0 });
-                            self.emit_ins(program, IRInstruction::Sub { dest, src1: zero, src2: reg.unwrap(), is_float: true });
+                            self.emit_ins(
+                                program,
+                                IRInstruction::LoadFloatConst {
+                                    dest: zero,
+                                    val: 0.0,
+                                },
+                            );
+                            self.emit_ins(
+                                program,
+                                IRInstruction::Sub {
+                                    dest,
+                                    src1: zero,
+                                    src2: reg.unwrap(),
+                                    is_float: true,
+                                },
+                            );
                         } else {
-                            self.emit_ins(program, IRInstruction::LoadIntConst { dest: zero, val: 0 });
-                            self.emit_ins(program, IRInstruction::Sub { dest, src1: zero, src2: reg.unwrap(), is_float: false });
+                            self.emit_ins(
+                                program,
+                                IRInstruction::LoadIntConst { dest: zero, val: 0 },
+                            );
+                            self.emit_ins(
+                                program,
+                                IRInstruction::Sub {
+                                    dest,
+                                    src1: zero,
+                                    src2: reg.unwrap(),
+                                    is_float: false,
+                                },
+                            );
                         }
+
                         (Some(dest), op_type)
                     }
                     _ => panic!("Unsupported unary operator"),
                 }
             }
-            // "claim" and "purge" are resolved here by name, not by dedicated
-            // grammar — this is the compiler's builtin/prelude table, playing
-            // the same role a C header's function prototypes would. At the IR
-            // level they are ordinary calls, indistinguishable from a call to
-            // any other function; only their result type is special-cased
-            // here so pointer typing is preserved. Their actual behavior is
-            // supplied entirely by the runtime library, and it's up to the
-            // assembly/runtime emitters to resolve the "claim"/"purge" call
-            // targets to the runtime's symbols.
+
             NodeKind::Call { callee, args } if callee == "claim" && args.len() == 1 => {
                 let (s_reg, _) = self.generate_expression(&args[0], program);
                 let dest = self.new_register();
-                self.emit_ins(program, IRInstruction::Call {
-                    dest: Some(dest),
-                    name: callee.clone(),
-                    args: vec![s_reg.unwrap()],
-                });
+
+                self.emit_ins(
+                    program,
+                    IRInstruction::Call {
+                        dest: Some(dest),
+                        name: callee.clone(),
+                        args: vec![s_reg.unwrap()],
+                    },
+                );
+
                 (Some(dest), Type::Pointer(Box::new(Type::None)))
             }
             NodeKind::Call { callee, args } if callee == "purge" && args.len() == 1 => {
                 let (p_reg, _) = self.generate_expression(&args[0], program);
-                self.emit_ins(program, IRInstruction::Call {
-                    dest: None,
-                    name: callee.clone(),
-                    args: vec![p_reg.unwrap()],
-                });
+
+                self.emit_ins(
+                    program,
+                    IRInstruction::Call {
+                        dest: None,
+                        name: callee.clone(),
+                        args: vec![p_reg.unwrap()],
+                    },
+                );
+
                 (None, Type::None)
             }
             NodeKind::Call { callee, args } => {
                 let mut arg_regs = Vec::new();
+
                 for a in args {
                     let (ar, _) = self.generate_expression(a, program);
                     arg_regs.push(ar.unwrap());
                 }
+
                 let dest = self.new_register();
-                self.emit_ins(program, IRInstruction::Call {
-                    dest: Some(dest),
-                    name: callee.clone(),
-                    args: arg_regs,
-                });
+
+                self.emit_ins(
+                    program,
+                    IRInstruction::Call {
+                        dest: Some(dest),
+                        name: callee.clone(),
+                        args: arg_regs,
+                    },
+                );
+
                 (Some(dest), Type::Int)
             }
             NodeKind::AddressOf(inner) => {
@@ -476,20 +773,45 @@ impl IRGenerator {
                     Type::Pointer(t) => *t,
                     _ => Type::Int,
                 };
+
                 let dest = self.new_register();
-                self.emit_ins(program, IRInstruction::LoadDeref { dest, ptr_reg: ptr_reg.unwrap() });
+
+                self.emit_ins(
+                    program,
+                    IRInstruction::LoadDeref {
+                        dest,
+                        ptr_reg: ptr_reg.unwrap(),
+                    },
+                );
+
                 (Some(dest), elem_type)
             }
             NodeKind::ArrayIndex { .. } => {
                 let (addr_reg, elem_type) = self.generate_address(node, program);
                 let dest = self.new_register();
-                self.emit_ins(program, IRInstruction::LoadDeref { dest, ptr_reg: addr_reg });
+
+                self.emit_ins(
+                    program,
+                    IRInstruction::LoadDeref {
+                        dest,
+                        ptr_reg: addr_reg,
+                    },
+                );
+
                 (Some(dest), elem_type)
             }
             NodeKind::FieldAccess { .. } => {
                 let (addr_reg, field_type) = self.generate_address(node, program);
                 let dest = self.new_register();
-                self.emit_ins(program, IRInstruction::LoadDeref { dest, ptr_reg: addr_reg });
+
+                self.emit_ins(
+                    program,
+                    IRInstruction::LoadDeref {
+                        dest,
+                        ptr_reg: addr_reg,
+                    },
+                );
+
                 (Some(dest), field_type)
             }
             _ => (None, Type::None),
@@ -501,7 +823,15 @@ impl IRGenerator {
             NodeKind::Identifier(name) => {
                 let dest = self.new_register();
                 let sym_type = self.symbol_types.get(name).cloned().unwrap_or(Type::Int);
-                self.emit_ins(program, IRInstruction::ComputeAddr { dest, var_name: name.clone() });
+
+                self.emit_ins(
+                    program,
+                    IRInstruction::ComputeAddr {
+                        dest,
+                        var_name: name.clone(),
+                    },
+                );
+
                 (dest, sym_type)
             }
             NodeKind::Deref(inner) => {
@@ -510,10 +840,12 @@ impl IRGenerator {
                     Type::Pointer(t) => *t,
                     _ => Type::Int,
                 };
+
                 (ptr_reg.unwrap(), target_type)
             }
             NodeKind::FieldAccess { object, field } => {
                 let (base_addr, obj_type) = self.generate_address(object, program);
+
                 let layout_name = match obj_type {
                     Type::Layout(n) => n,
                     Type::Pointer(inner) => match *inner {
@@ -524,34 +856,55 @@ impl IRGenerator {
                 };
 
                 let (byte_offset, field_type) = {
-                    let def = self.layouts.get(&layout_name).unwrap_or_else(|| panic!("Unknown layout {}", layout_name));
-                    let field_info = def.fields.iter().find(|f| &f.name == field).unwrap_or_else(|| panic!("Unknown field {}", field));
+                    let def = self
+                        .layouts
+                        .get(&layout_name)
+                        .unwrap_or_else(|| panic!("Unknown layout {}", layout_name));
+
+                    let field_info = def
+                        .fields
+                        .iter()
+                        .find(|f| &f.name == field)
+                        .unwrap_or_else(|| panic!("Unknown field {}", field));
+
                     (field_info.offset, field_info.field_type.clone())
                 };
 
                 let dest = self.new_register();
-                self.emit_ins(program, IRInstruction::ComputeFieldAddr {
-                    dest,
-                    base_reg: base_addr,
-                    byte_offset,
-                });
+
+                self.emit_ins(
+                    program,
+                    IRInstruction::ComputeFieldAddr {
+                        dest,
+                        base_reg: base_addr,
+                        byte_offset,
+                    },
+                );
+
                 (dest, field_type)
             }
             NodeKind::ArrayIndex { array, index } => {
                 let (base_addr, arr_type) = self.generate_address(array, program);
+
                 let elem_type = match arr_type {
                     Type::Array(t, _) => *t,
                     Type::Pointer(t) => *t,
                     _ => Type::Int,
                 };
+
                 let (idx_reg, _) = self.generate_expression(index, program);
                 let dest = self.new_register();
-                self.emit_ins(program, IRInstruction::ComputeIndexAddr {
-                    dest,
-                    base_reg: base_addr,
-                    index_reg: idx_reg.unwrap(),
-                    elem_size: 8,
-                });
+
+                self.emit_ins(
+                    program,
+                    IRInstruction::ComputeIndexAddr {
+                        dest,
+                        base_reg: base_addr,
+                        index_reg: idx_reg.unwrap(),
+                        elem_size: 8,
+                    },
+                );
+
                 (dest, elem_type)
             }
             _ => panic!("Cannot take address of this node"),

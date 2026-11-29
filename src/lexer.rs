@@ -59,20 +59,62 @@ impl Lexer {
             };
 
             match c {
-                '(' => { self.advance(); tokens.push(TokenType::LeftParen); }
-                ')' => { self.advance(); tokens.push(TokenType::RightParen); }
-                '{' => { self.advance(); tokens.push(TokenType::LeftBrace); }
-                '}' => { self.advance(); tokens.push(TokenType::RightBrace); }
-                '[' => { self.advance(); tokens.push(TokenType::LeftBracket); }
-                ']' => { self.advance(); tokens.push(TokenType::RightBracket); }
-                ';' => { self.advance(); tokens.push(TokenType::Semicolon); }
-                ':' => { self.advance(); tokens.push(TokenType::Colon); }
-                ',' => { self.advance(); tokens.push(TokenType::Comma); }
-                '.' => { self.advance(); tokens.push(TokenType::Dot); }
-                '+' => { self.advance(); tokens.push(TokenType::Plus); }
-                '*' => { self.advance(); tokens.push(TokenType::Star); }
-                '/' => { self.advance(); tokens.push(TokenType::Slash); }
-                '%' => { self.advance(); tokens.push(TokenType::Percent); }
+                '(' => {
+                    self.advance();
+                    tokens.push(TokenType::LeftParen);
+                }
+                ')' => {
+                    self.advance();
+                    tokens.push(TokenType::RightParen);
+                }
+                '{' => {
+                    self.advance();
+                    tokens.push(TokenType::LeftBrace);
+                }
+                '}' => {
+                    self.advance();
+                    tokens.push(TokenType::RightBrace);
+                }
+                '[' => {
+                    self.advance();
+                    tokens.push(TokenType::LeftBracket);
+                }
+                ']' => {
+                    self.advance();
+                    tokens.push(TokenType::RightBracket);
+                }
+                ';' => {
+                    self.advance();
+                    tokens.push(TokenType::Semicolon);
+                }
+                ':' => {
+                    self.advance();
+                    tokens.push(TokenType::Colon);
+                }
+                ',' => {
+                    self.advance();
+                    tokens.push(TokenType::Comma);
+                }
+                '.' => {
+                    self.advance();
+                    tokens.push(TokenType::Dot);
+                }
+                '+' => {
+                    self.advance();
+                    tokens.push(TokenType::Plus);
+                }
+                '*' => {
+                    self.advance();
+                    tokens.push(TokenType::Star);
+                }
+                '/' => {
+                    self.advance();
+                    tokens.push(TokenType::Slash);
+                }
+                '%' => {
+                    self.advance();
+                    tokens.push(TokenType::Percent);
+                }
                 '&' => {
                     self.advance();
                     if self.peek() == Some('&') {
@@ -168,7 +210,10 @@ impl Lexer {
                         if nc.is_ascii_digit() {
                             s.push(nc);
                             self.advance();
-                        } else if nc == '.' && !is_float && self.peek_next().map_or(false, |c| c.is_ascii_digit()) {
+                        } else if nc == '.'
+                            && !is_float
+                            && self.peek_next().is_some_and(|c| c.is_ascii_digit())
+                        {
                             is_float = true;
                             s.push(nc);
                             self.advance();

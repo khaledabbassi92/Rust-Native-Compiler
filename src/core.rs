@@ -196,7 +196,10 @@ pub struct ParserState {
 
 impl ParserState {
     pub fn new(tokens: Vec<TokenType>) -> Self {
-        ParserState { tokens, position: 0 }
+        ParserState {
+            tokens,
+            position: 0,
+        }
     }
 
     pub fn peek(&self) -> Option<&TokenType> {
@@ -214,12 +217,16 @@ impl ParserState {
     }
 
     pub fn consume(&mut self, expected: &TokenType) {
-        if let Some(tok) = self.peek() {
-            if std::mem::discriminant(tok) == std::mem::discriminant(expected) {
-                self.advance();
-                return;
-            }
+        if let Some(tok) = self.peek()
+            && std::mem::discriminant(tok) == std::mem::discriminant(expected)
+        {
+            self.advance();
+            return;
         }
-        panic!("Syntax error: expected {:?}, got {:?}", expected, self.peek());
+        panic!(
+            "Syntax error: expected {:?}, got {:?}",
+            expected,
+            self.peek()
+        );
     }
 }

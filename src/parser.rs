@@ -1,4 +1,6 @@
-use crate::core::{ASTNode, LayoutDef, LayoutField, NodeKind, ParserState, ProcParam, TokenType, Type};
+use crate::core::{
+    ASTNode, LayoutDef, LayoutField, NodeKind, ParserState, ProcParam, TokenType, Type,
+};
 
 pub struct Parser {
     state: ParserState,
@@ -40,12 +42,10 @@ impl Parser {
                 self.state.consume(&TokenType::RightBracket);
                 Type::Array(Box::new(inner), len)
             }
-            Some(TokenType::Layout) => {
-                match self.state.advance() {
-                    Some(TokenType::Identifier(name)) => Type::Layout(name),
-                    other => panic!("Expected layout name, got {:?}", other),
-                }
-            }
+            Some(TokenType::Layout) => match self.state.advance() {
+                Some(TokenType::Identifier(name)) => Type::Layout(name),
+                other => panic!("Expected layout name, got {:?}", other),
+            },
             Some(TokenType::Identifier(name)) => Type::Layout(name),
             other => panic!("Expected type name, got {:?}", other),
         }
@@ -123,7 +123,10 @@ impl Parser {
             };
             self.state.consume(&TokenType::Colon);
             let p_type = self.parse_type();
-            params.push(ProcParam { name: p_name, param_type: p_type });
+            params.push(ProcParam {
+                name: p_name,
+                param_type: p_type,
+            });
 
             if self.state.peek() == Some(&TokenType::Comma) {
                 self.state.advance();
@@ -170,7 +173,11 @@ impl Parser {
         };
 
         self.state.consume(&TokenType::Semicolon);
-        ASTNode::new(NodeKind::SlotDecl { name, slot_type, value })
+        ASTNode::new(NodeKind::SlotDecl {
+            name,
+            slot_type,
+            value,
+        })
     }
 
     fn parse_emit(&mut self) -> ASTNode {
@@ -285,7 +292,10 @@ impl Parser {
 
     fn parse_equality(&mut self) -> ASTNode {
         let mut left = self.parse_relational();
-        while matches!(self.state.peek(), Some(&TokenType::EqualEqual) | Some(&TokenType::BangEqual)) {
+        while matches!(
+            self.state.peek(),
+            Some(&TokenType::EqualEqual) | Some(&TokenType::BangEqual)
+        ) {
             let op = self.state.advance().unwrap();
             let right = self.parse_relational();
             left = ASTNode::new(NodeKind::BinaryOp {
@@ -299,7 +309,13 @@ impl Parser {
 
     fn parse_relational(&mut self) -> ASTNode {
         let mut left = self.parse_additive();
-        while matches!(self.state.peek(), Some(&TokenType::Less) | Some(&TokenType::LessEqual) | Some(&TokenType::Greater) | Some(&TokenType::GreaterEqual)) {
+        while matches!(
+            self.state.peek(),
+            Some(&TokenType::Less)
+                | Some(&TokenType::LessEqual)
+                | Some(&TokenType::Greater)
+                | Some(&TokenType::GreaterEqual)
+        ) {
             let op = self.state.advance().unwrap();
             let right = self.parse_additive();
             left = ASTNode::new(NodeKind::BinaryOp {
@@ -313,7 +329,10 @@ impl Parser {
 
     fn parse_additive(&mut self) -> ASTNode {
         let mut left = self.parse_multiplicative();
-        while matches!(self.state.peek(), Some(&TokenType::Plus) | Some(&TokenType::Minus)) {
+        while matches!(
+            self.state.peek(),
+            Some(&TokenType::Plus) | Some(&TokenType::Minus)
+        ) {
             let op = self.state.advance().unwrap();
             let right = self.parse_multiplicative();
             left = ASTNode::new(NodeKind::BinaryOp {
@@ -327,7 +346,10 @@ impl Parser {
 
     fn parse_multiplicative(&mut self) -> ASTNode {
         let mut left = self.parse_unary();
-        while matches!(self.state.peek(), Some(&TokenType::Star) | Some(&TokenType::Slash) | Some(&TokenType::Percent)) {
+        while matches!(
+            self.state.peek(),
+            Some(&TokenType::Star) | Some(&TokenType::Slash) | Some(&TokenType::Percent)
+        ) {
             let op = self.state.advance().unwrap();
             let right = self.parse_unary();
             left = ASTNode::new(NodeKind::BinaryOp {

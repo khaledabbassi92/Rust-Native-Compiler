@@ -119,7 +119,10 @@ impl RuntimeEmitter for WindowsRuntimeEmitter {
     }
 
     fn emit_startup_prologue(&self, file: &mut File) -> io::Result<()> {
-        writeln!(file, "    ; Initialize Axiom Runtime (heap & stdout handles)")?;
+        writeln!(
+            file,
+            "    ; Initialize Axiom Runtime (heap & stdout handles)"
+        )?;
         writeln!(file, "    call __axiom_rt_init")?;
         Ok(())
     }
@@ -132,10 +135,19 @@ impl RuntimeEmitter for WindowsRuntimeEmitter {
     }
 
     fn emit_runtime_text(&self, file: &mut File) -> io::Result<()> {
-        writeln!(file, "; ===================================================================")?;
-        writeln!(file, "; Axiom Runtime Library - Windows x64 Native Implementation")?;
+        writeln!(
+            file,
+            "; ==================================================================="
+        )?;
+        writeln!(
+            file,
+            "; Axiom Runtime Library - Windows x64 Native Implementation"
+        )?;
         writeln!(file, "; Freestanding / Zero C Runtime")?;
-        writeln!(file, "; ===================================================================")?;
+        writeln!(
+            file,
+            "; ==================================================================="
+        )?;
         writeln!(file)?;
 
         // Runtime Initialization

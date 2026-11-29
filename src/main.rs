@@ -1,4 +1,3 @@
-
 mod core;
 mod emitter;
 mod ir;
@@ -60,8 +59,7 @@ fn read_source(path: &Path) -> Result<String, String> {
         return Err(format!("file not found: {}", path.display()));
     }
 
-    fs::read_to_string(path)
-        .map_err(|error| format!("cannot read '{}': {error}", path.display()))
+    fs::read_to_string(path).map_err(|error| format!("cannot read '{}': {error}", path.display()))
 }
 
 fn compile_to_ir(source: &str) -> Result<(Vec<core::ASTNode>, IRProgram), String> {
@@ -115,9 +113,7 @@ fn tool_exists(name: &str) -> bool {
 
 fn native_build(asm: &Path, exe: &Path) -> Result<(), String> {
     if !cfg!(windows) {
-        return Err(
-            "native executable generation currently supports Windows x64 only".into(),
-        );
+        return Err("native executable generation currently supports Windows x64 only".into());
     }
 
     if !tool_exists("nasm") {
@@ -133,8 +129,7 @@ fn native_build(asm: &Path, exe: &Path) -> Result<(), String> {
         "link"
     } else {
         return Err(
-            "No linker found. Install LLVM lld-link or Visual Studio C++ Build Tools."
-                .into(),
+            "No linker found. Install LLVM lld-link or Visual Studio C++ Build Tools.".into(),
         );
     };
 
@@ -164,9 +159,7 @@ fn native_build(asm: &Path, exe: &Path) -> Result<(), String> {
         .map_err(|error| format!("could not start linker: {error}"))?;
 
     if !linked.success() {
-        return Err(
-            "linking failed. Check that Windows SDK libraries are available.".into(),
-        );
+        return Err("linking failed. Check that Windows SDK libraries are available.".into());
     }
 
     let _ = fs::remove_file(&obj);
@@ -177,9 +170,7 @@ fn native_build(asm: &Path, exe: &Path) -> Result<(), String> {
 }
 
 fn source_argument(args: &[String]) -> Result<&Path, String> {
-    let filename = args
-        .get(1)
-        .ok_or("missing source file. Run 'zuno help'.")?;
+    let filename = args.get(1).ok_or("missing source file. Run 'zuno help'.")?;
 
     Ok(Path::new(filename))
 }
@@ -289,8 +280,7 @@ fn execute(args: &[String]) -> Result<(), String> {
             let build_dir = Path::new("build");
 
             if build_dir.exists() {
-                fs::remove_dir_all(build_dir)
-                    .map_err(|error| format!("clean failed: {error}"))?;
+                fs::remove_dir_all(build_dir).map_err(|error| format!("clean failed: {error}"))?;
             }
 
             println!("Build artifacts removed.");
@@ -298,9 +288,7 @@ fn execute(args: &[String]) -> Result<(), String> {
             Ok(())
         }
 
-        Some(command) => Err(format!(
-            "unknown command '{command}'. Run 'zuno help'."
-        )),
+        Some(command) => Err(format!("unknown command '{command}'. Run 'zuno help'.")),
     }
 }
 
