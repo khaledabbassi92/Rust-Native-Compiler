@@ -5,12 +5,12 @@ Zuno is a native programming language compiler implemented in Rust. Rust is used
 ## CLI
 
 ```powershell
-zuno build examples/hello.src
-zuno run examples/hello.src
-zuno check examples/hello.src
-zuno inspect examples/hello.src --stage ast
-zuno inspect examples/hello.src --stage ir
-zuno --version
+target\release\zuno.exe build examples/hello.src
+target\release\zuno.exe run examples/hello.src
+target\release\zuno.exe check examples/hello.src
+target\release\zuno.exe inspect examples/hello.src --stage ast
+target\release\zuno.exe inspect examples/hello.src --stage ir
+target\release\zuno.exe --version
 ```
 
 `inspect` currently supports `ast` and `ir`. `build` emits NASM x86-64 assembly and, on Windows, assembles and links it into `build/<source-name>.exe` when NASM and a supported linker are available. The current runtime backend targets Windows x86-64.
