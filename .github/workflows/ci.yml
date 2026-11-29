@@ -1,0 +1,131 @@
+name: CI
+
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  fmt:
+    name: Format
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt
+      - name: cargo fmt
+        run: cargo fmt --all -- --check
+
+  clippy:
+    name: Clippy
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy
+      - uses: Swatinem/rust-cache@v2
+      - name: cargo clippy
+        run: cargo clippy --locked --all-targets -- -D warnings
+
+  msrv:
+    name: MSRV (Rust 1.85)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@1.85
+      - uses: Swatinem/rust-cache@v2
+      - name: cargo check
+        run: cargo check --locked --all-targets
+
+  test:
+    name: Test (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - name: Build
+        run: cargo build --locked --all-targets
+      - name: Unit tests
+        run: cargo test --locked --all-targets
+      - name: Front-end check on every example
+        run: |
+          set -euo pipefail
+          shopt -s nullglob
+          files=(examples/*.zuno)
+          if [ ${#files[@]} -eq 0 ]; then
+            echo "no examples found" >&2
+            exit 1
+          fi
+          for f in "${files[@]}"; do
+            echo "::group::check $f"
+            cargo run --locked -q -- check "$f"
+            echo "::endgroup::"
+          done
+      - name: Dump AST and IR for hello example
+        run: |
+          cargo run --locked -q -- inspect examples/hello.zuno --stage ast
+          cargo run --locked -q -- inspect examples/hello.zuno --stage ir
+
+  windows-native:
+    name: Native build (Windows x64)
+    runs-on: windows-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - name: Install NASM
+        uses: ilammy/setup-nasm@v1
+      - name: Set up MSVC linker environment
+        uses: ilammy/msvc-dev-cmd@v1
+      - name: Verify toolchain
+        run: |
+          nasm -v
+          where.exe link
+      - name: Build compiler (release)
+        run: cargo build --release --locked
+      - name: Compile and run hello example
+        run: |
+          set -euo pipefail
+          ./target/release/zuno.exe run examples/hello.zuno | tee hello.out
+          grep -q "Hello from Axiom!" hello.out
+      - name: Compile and run arithmetic example
+        run: |
+          set -euo pipefail
+          ./target/release/zuno.exe run examples/arithmetic.zuno | tee arithmetic.out
+          grep -q "42" arithmetic.out
+      - name: Upload compiler binary
+        uses: actions/upload-artifact@v4
+        with:
+          name: zuno-windows-x64
+          path: target/release/zuno.exe
+          if-no-files-found: error
+          retention-days: 14
