@@ -30,6 +30,7 @@ impl<'a> Emitter<'a> {
     #[allow(dead_code)]
     pub fn emit_runtime_library_only(&self, filename: &str) -> io::Result<()> {
         let mut file = File::create(filename)?;
+
         writeln!(file, "default rel")?;
         self.runtime.emit_externs(&mut file)?;
         self.runtime.emit_globals(&mut file)?;
@@ -56,6 +57,7 @@ impl<'a> Emitter<'a> {
         )?;
         writeln!(file, "default rel")?;
         writeln!(file)?;
+
         self.runtime.emit_externs(&mut file)?;
 
         self.emit_data_section(&mut file, program)?;
@@ -106,7 +108,9 @@ impl<'a> Emitter<'a> {
         for (id, s) in program.string_literals.iter().enumerate() {
             let mut bytes: Vec<u8> = s.bytes().collect();
             bytes.push(0);
+
             let byte_strs: Vec<String> = bytes.iter().map(|b| b.to_string()).collect();
+
             writeln!(file, "str_lit_{}: db {}", id, byte_strs.join(", "))?;
         }
 
@@ -177,6 +181,7 @@ impl<'a> Emitter<'a> {
 
         for v in proc_vars {
             let key = format!("var_{}", v);
+
             if let std::collections::btree_map::Entry::Vacant(e) = stack_map.entry(key) {
                 e.insert(current_offset);
                 current_offset += 8;
@@ -219,13 +224,10 @@ impl<'a> Emitter<'a> {
     }
 
     fn mem_loc(name: &str, stack_map: Option<&BTreeMap<String, usize>>) -> String {
-        if let Some(map) = stack_map {
-            if let Some(offset) = map.get(name) {
-                return format!("[rbp - {}]", offset);
-            }
+        match stack_map.and_then(|map| map.get(name)) {
+            Some(offset) => format!("[rbp - {}]", offset),
+            None => format!("[{}]", name),
         }
-
-        format!("[{}]", name)
     }
 
     fn emit_instruction(
@@ -275,36 +277,48 @@ impl<'a> Emitter<'a> {
             IRInstruction::LoadFloatConst { dest, val } => {
                 let bits = val.to_bits();
                 let loc = Self::mem_loc(&format!("reg_{}", dest), stack_map);
+
                 writeln!(file, "    mov rax, 0x{:x}", bits)?;
                 writeln!(file, "    mov {}, rax", loc)?;
             }
+
             IRInstruction::LoadIntConst { dest, val } => {
                 let loc = Self::mem_loc(&format!("reg_{}", dest), stack_map);
+
                 writeln!(file, "    mov rax, {}", val)?;
                 writeln!(file, "    mov {}, rax", loc)?;
             }
+
             IRInstruction::LoadStringConst { dest, str_id } => {
                 let loc = Self::mem_loc(&format!("reg_{}", dest), stack_map);
+
                 writeln!(file, "    lea rax, [str_lit_{}]", str_id)?;
                 writeln!(file, "    mov {}, rax", loc)?;
             }
+
             IRInstruction::LoadBoolConst { dest, val } => {
                 let loc = Self::mem_loc(&format!("reg_{}", dest), stack_map);
+
                 writeln!(file, "    mov rax, {}", if *val { 1 } else { 0 })?;
                 writeln!(file, "    mov {}, rax", loc)?;
             }
+
             IRInstruction::LoadVar { dest, name } => {
                 let var_loc = Self::mem_loc(&format!("var_{}", name), stack_map);
                 let reg_loc = Self::mem_loc(&format!("reg_{}", dest), stack_map);
+
                 writeln!(file, "    mov rax, {}", var_loc)?;
                 writeln!(file, "    mov {}, rax", reg_loc)?;
             }
+
             IRInstruction::StoreVar { name, src } => {
                 let reg_loc = Self::mem_loc(&format!("reg_{}", src), stack_map);
                 let var_loc = Self::mem_loc(&format!("var_{}", name), stack_map);
+
                 writeln!(file, "    mov rax, {}", reg_loc)?;
                 writeln!(file, "    mov {}, rax", var_loc)?;
             }
+
             IRInstruction::Add {
                 dest,
                 src1,
@@ -326,6 +340,7 @@ impl<'a> Emitter<'a> {
                     writeln!(file, "    mov {}, rax", d)?;
                 }
             }
+
             IRInstruction::Sub {
                 dest,
                 src1,
@@ -347,6 +362,7 @@ impl<'a> Emitter<'a> {
                     writeln!(file, "    mov {}, rax", d)?;
                 }
             }
+
             IRInstruction::Mul {
                 dest,
                 src1,
@@ -368,6 +384,7 @@ impl<'a> Emitter<'a> {
                     writeln!(file, "    mov {}, rax", d)?;
                 }
             }
+
             IRInstruction::Div {
                 dest,
                 src1,
@@ -391,6 +408,7 @@ impl<'a> Emitter<'a> {
                     writeln!(file, "    mov {}, rax", d)?;
                 }
             }
+
             IRInstruction::Mod { dest, src1, src2 } => {
                 let s1 = Self::mem_loc(&format!("reg_{}", src1), stack_map);
                 let s2 = Self::mem_loc(&format!("reg_{}", src2), stack_map);
@@ -402,6 +420,7 @@ impl<'a> Emitter<'a> {
                 writeln!(file, "    idiv rbx")?;
                 writeln!(file, "    mov {}, rdx", d)?;
             }
+
             IRInstruction::CmpEq {
                 dest,
                 src1,
@@ -489,43 +508,54 @@ impl<'a> Emitter<'a> {
                 writeln!(file, "    movzx rax, al")?;
                 writeln!(file, "    mov {}, rax", d)?;
             }
+
             IRInstruction::LogAnd { dest, src1, src2 } => {
                 let s1 = Self::mem_loc(&format!("reg_{}", src1), stack_map);
                 let s2 = Self::mem_loc(&format!("reg_{}", src2), stack_map);
                 let d = Self::mem_loc(&format!("reg_{}", dest), stack_map);
+
                 writeln!(file, "    mov rax, {}", s1)?;
                 writeln!(file, "    and rax, {}", s2)?;
                 writeln!(file, "    mov {}, rax", d)?;
             }
+
             IRInstruction::LogOr { dest, src1, src2 } => {
                 let s1 = Self::mem_loc(&format!("reg_{}", src1), stack_map);
                 let s2 = Self::mem_loc(&format!("reg_{}", src2), stack_map);
                 let d = Self::mem_loc(&format!("reg_{}", dest), stack_map);
+
                 writeln!(file, "    mov rax, {}", s1)?;
                 writeln!(file, "    or rax, {}", s2)?;
                 writeln!(file, "    mov {}, rax", d)?;
             }
+
             IRInstruction::LogNot { dest, src } => {
                 let s = Self::mem_loc(&format!("reg_{}", src), stack_map);
                 let d = Self::mem_loc(&format!("reg_{}", dest), stack_map);
+
                 writeln!(file, "    mov rax, {}", s)?;
                 writeln!(file, "    test rax, rax")?;
                 writeln!(file, "    sete al")?;
                 writeln!(file, "    movzx rax, al")?;
                 writeln!(file, "    mov {}, rax", d)?;
             }
+
             IRInstruction::Label(label) => {
                 writeln!(file, "{}:", label)?;
             }
+
             IRInstruction::Jump(label) => {
                 writeln!(file, "    jmp {}", label)?;
             }
+
             IRInstruction::JumpIfFalse { cond_reg, label } => {
                 let cond_loc = Self::mem_loc(&format!("reg_{}", cond_reg), stack_map);
+
                 writeln!(file, "    mov rax, {}", cond_loc)?;
                 writeln!(file, "    test rax, rax")?;
                 writeln!(file, "    jz {}", label)?;
             }
+
             IRInstruction::Call { dest, name, args } => {
                 let call_target: &str = match name.as_str() {
                     "claim" => self.runtime.alloc_symbol(),
@@ -538,6 +568,7 @@ impl<'a> Emitter<'a> {
                 for (idx, arg_reg) in args.iter().enumerate() {
                     if idx < 4 {
                         let arg_loc = Self::mem_loc(&format!("reg_{}", arg_reg), stack_map);
+
                         writeln!(file, "    mov {}, {}", win64_int_regs[idx], arg_loc)?;
                     }
                 }
@@ -551,6 +582,7 @@ impl<'a> Emitter<'a> {
                     writeln!(file, "    mov {}, rax", d_loc)?;
                 }
             }
+
             IRInstruction::Yield(reg) => {
                 if let Some(r) = reg {
                     let r_loc = Self::mem_loc(&format!("reg_{}", r), stack_map);
@@ -561,34 +593,41 @@ impl<'a> Emitter<'a> {
                 writeln!(file, "    pop rbp")?;
                 writeln!(file, "    ret")?;
             }
+
             IRInstruction::ComputeAddr { dest, var_name } => {
                 let d_loc = Self::mem_loc(&format!("reg_{}", dest), stack_map);
+                let key = format!("var_{}", var_name);
 
-                if let Some(map) = stack_map {
-                    if let Some(offset) = map.get(&format!("var_{}", var_name)) {
+                match stack_map.and_then(|map| map.get(&key)) {
+                    Some(offset) => {
                         writeln!(file, "    lea rax, [rbp - {}]", offset)?;
-                        writeln!(file, "    mov {}, rax", d_loc)?;
-                        return Ok(());
+                    }
+                    None => {
+                        writeln!(file, "    lea rax, [var_{}]", var_name)?;
                     }
                 }
 
-                writeln!(file, "    lea rax, [var_{}]", var_name)?;
                 writeln!(file, "    mov {}, rax", d_loc)?;
             }
+
             IRInstruction::LoadDeref { dest, ptr_reg } => {
                 let p_loc = Self::mem_loc(&format!("reg_{}", ptr_reg), stack_map);
                 let d_loc = Self::mem_loc(&format!("reg_{}", dest), stack_map);
+
                 writeln!(file, "    mov rax, {}", p_loc)?;
                 writeln!(file, "    mov rbx, [rax]")?;
                 writeln!(file, "    mov {}, rbx", d_loc)?;
             }
+
             IRInstruction::StoreDeref { ptr_reg, val_reg } => {
                 let p_loc = Self::mem_loc(&format!("reg_{}", ptr_reg), stack_map);
                 let v_loc = Self::mem_loc(&format!("reg_{}", val_reg), stack_map);
+
                 writeln!(file, "    mov rax, {}", p_loc)?;
                 writeln!(file, "    mov rbx, {}", v_loc)?;
                 writeln!(file, "    mov [rax], rbx")?;
             }
+
             IRInstruction::ComputeFieldAddr {
                 dest,
                 base_reg,
@@ -596,10 +635,12 @@ impl<'a> Emitter<'a> {
             } => {
                 let b_loc = Self::mem_loc(&format!("reg_{}", base_reg), stack_map);
                 let d_loc = Self::mem_loc(&format!("reg_{}", dest), stack_map);
+
                 writeln!(file, "    mov rax, {}", b_loc)?;
                 writeln!(file, "    add rax, {}", byte_offset)?;
                 writeln!(file, "    mov {}, rax", d_loc)?;
             }
+
             IRInstruction::ComputeIndexAddr {
                 dest,
                 base_reg,
@@ -609,6 +650,7 @@ impl<'a> Emitter<'a> {
                 let b_loc = Self::mem_loc(&format!("reg_{}", base_reg), stack_map);
                 let i_loc = Self::mem_loc(&format!("reg_{}", index_reg), stack_map);
                 let d_loc = Self::mem_loc(&format!("reg_{}", dest), stack_map);
+
                 writeln!(file, "    mov rax, {}", b_loc)?;
                 writeln!(file, "    mov rbx, {}", i_loc)?;
                 writeln!(file, "    imul rbx, {}", elem_size)?;
@@ -655,14 +697,17 @@ impl<'a> Emitter<'a> {
                 | IRInstruction::LoadBoolConst { dest, .. } => {
                     registers.insert(*dest);
                 }
+
                 IRInstruction::LoadVar { dest, name } => {
                     registers.insert(*dest);
                     variables.insert(name.clone());
                 }
+
                 IRInstruction::StoreVar { name, src } => {
                     registers.insert(*src);
                     variables.insert(name.clone());
                 }
+
                 IRInstruction::Add {
                     dest, src1, src2, ..
                 }
@@ -700,16 +745,20 @@ impl<'a> Emitter<'a> {
                     registers.insert(*src1);
                     registers.insert(*src2);
                 }
+
                 IRInstruction::LogNot { dest, src } => {
                     registers.insert(*dest);
                     registers.insert(*src);
                 }
+
                 IRInstruction::Emit { reg, .. } => {
                     registers.insert(*reg);
                 }
+
                 IRInstruction::JumpIfFalse { cond_reg, .. } => {
                     registers.insert(*cond_reg);
                 }
+
                 IRInstruction::Call { dest, args, .. } => {
                     if let Some(d) = dest {
                         registers.insert(*d);
@@ -719,26 +768,33 @@ impl<'a> Emitter<'a> {
                         registers.insert(*a);
                     }
                 }
+
                 IRInstruction::Yield(Some(r)) => {
                     registers.insert(*r);
                 }
+
                 IRInstruction::Yield(None) => {}
+
                 IRInstruction::ComputeAddr { dest, var_name } => {
                     registers.insert(*dest);
                     variables.insert(var_name.clone());
                 }
+
                 IRInstruction::LoadDeref { dest, ptr_reg } => {
                     registers.insert(*dest);
                     registers.insert(*ptr_reg);
                 }
+
                 IRInstruction::StoreDeref { ptr_reg, val_reg } => {
                     registers.insert(*ptr_reg);
                     registers.insert(*val_reg);
                 }
+
                 IRInstruction::ComputeFieldAddr { dest, base_reg, .. } => {
                     registers.insert(*dest);
                     registers.insert(*base_reg);
                 }
+
                 IRInstruction::ComputeIndexAddr {
                     dest,
                     base_reg,
@@ -749,6 +805,7 @@ impl<'a> Emitter<'a> {
                     registers.insert(*base_reg);
                     registers.insert(*index_reg);
                 }
+
                 _ => {}
             }
         }
