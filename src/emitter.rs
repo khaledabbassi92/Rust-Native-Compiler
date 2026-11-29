@@ -219,10 +219,10 @@ impl<'a> Emitter<'a> {
     }
 
     fn mem_loc(name: &str, stack_map: Option<&BTreeMap<String, usize>>) -> String {
-        if let Some(map) = stack_map
-            && let Some(offset) = map.get(name)
-        {
-            return format!("[rbp - {}]", offset);
+        if let Some(map) = stack_map {
+            if let Some(offset) = map.get(name) {
+                return format!("[rbp - {}]", offset);
+            }
         }
 
         format!("[{}]", name)
@@ -564,12 +564,12 @@ impl<'a> Emitter<'a> {
             IRInstruction::ComputeAddr { dest, var_name } => {
                 let d_loc = Self::mem_loc(&format!("reg_{}", dest), stack_map);
 
-                if let Some(map) = stack_map
-                    && let Some(offset) = map.get(&format!("var_{}", var_name))
-                {
-                    writeln!(file, "    lea rax, [rbp - {}]", offset)?;
-                    writeln!(file, "    mov {}, rax", d_loc)?;
-                    return Ok(());
+                if let Some(map) = stack_map {
+                    if let Some(offset) = map.get(&format!("var_{}", var_name)) {
+                        writeln!(file, "    lea rax, [rbp - {}]", offset)?;
+                        writeln!(file, "    mov {}, rax", d_loc)?;
+                        return Ok(());
+                    }
                 }
 
                 writeln!(file, "    lea rax, [var_{}]", var_name)?;

@@ -217,16 +217,17 @@ impl ParserState {
     }
 
     pub fn consume(&mut self, expected: &TokenType) {
-        if let Some(tok) = self.peek()
-            && std::mem::discriminant(tok) == std::mem::discriminant(expected)
-        {
-            self.advance();
-            return;
+        match self.peek() {
+            Some(tok) if std::mem::discriminant(tok) == std::mem::discriminant(expected) => {
+                self.advance();
+            }
+            _ => {
+                panic!(
+                    "Syntax error: expected {:?}, got {:?}",
+                    expected,
+                    self.peek()
+                );
+            }
         }
-        panic!(
-            "Syntax error: expected {:?}, got {:?}",
-            expected,
-            self.peek()
-        );
     }
 }

@@ -1,3 +1,4 @@
+
 name: CI
 
 on:
@@ -23,10 +24,12 @@ jobs:
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
+
       - uses: dtolnay/rust-toolchain@stable
         with:
           components: rustfmt
-      - name: cargo fmt
+
+      - name: Check formatting
         run: cargo fmt --all -- --check
 
   clippy:
@@ -35,11 +38,14 @@ jobs:
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
+
       - uses: dtolnay/rust-toolchain@stable
         with:
           components: clippy
+
       - uses: Swatinem/rust-cache@v2
-      - name: cargo clippy
+
+      - name: Run Clippy
         run: cargo clippy --locked --all-targets -- -D warnings
 
   msrv:
@@ -48,45 +54,62 @@ jobs:
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
-      - uses: dtolnay/rust-toolchain@1.85
+
+      - uses: dtolnay/rust-toolchain@1.85.0
+
       - uses: Swatinem/rust-cache@v2
-      - name: cargo check
+
+      - name: Check minimum supported Rust version
         run: cargo check --locked --all-targets
 
   test:
     name: Test (${{ matrix.os }})
     runs-on: ${{ matrix.os }}
     timeout-minutes: 20
+
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, windows-latest]
+        os:
+          - ubuntu-latest
+          - windows-latest
+
     defaults:
       run:
         shell: bash
+
     steps:
       - uses: actions/checkout@v4
+
       - uses: dtolnay/rust-toolchain@stable
+
       - uses: Swatinem/rust-cache@v2
+
       - name: Build
         run: cargo build --locked --all-targets
+
       - name: Unit tests
         run: cargo test --locked --all-targets
-      - name: Front-end check on every example
+
+      - name: Check all examples
         run: |
           set -euo pipefail
           shopt -s nullglob
+
           files=(examples/*.zuno)
+
           if [ ${#files[@]} -eq 0 ]; then
-            echo "no examples found" >&2
+            echo "No examples found" >&2
             exit 1
           fi
+
           for f in "${files[@]}"; do
-            echo "::group::check $f"
+            echo "::group::Checking $f"
             cargo run --locked -q -- check "$f"
             echo "::endgroup::"
           done
-      - name: Dump AST and IR for hello example
+
+      - name: Inspect AST and IR
         run: |
           cargo run --locked -q -- inspect examples/hello.zuno --stage ast
           cargo run --locked -q -- inspect examples/hello.zuno --stage ir
@@ -95,33 +118,71 @@ jobs:
     name: Native build (Windows x64)
     runs-on: windows-latest
     timeout-minutes: 30
-    defaults:
-      run:
-        shell: bash
+
     steps:
       - uses: actions/checkout@v4
+
       - uses: dtolnay/rust-toolchain@stable
+
       - uses: Swatinem/rust-cache@v2
+
       - name: Install NASM
         uses: ilammy/setup-nasm@v1
+
       - name: Set up MSVC linker environment
         uses: ilammy/msvc-dev-cmd@v1
-      - name: Verify toolchain
+        with:
+          arch: x64
+
+      - name: Verify MSVC toolchain
+        shell: pwsh
         run: |
+          $linker = (Get-Command link.exe).Source
+          Write-Host "Using linker: $linker"
+
+          if ($linker -like "*Git*") {
+            throw "Incorrect linker detected. Expected Microsoft's MSVC linker."
+          }
+
+          link.exe /?
+
           nasm -v
-          where.exe link
+
       - name: Build compiler (release)
         run: cargo build --release --locked
+
       - name: Compile and run hello example
+        shell: pwsh
         run: |
-          set -euo pipefail
-          ./target/release/zuno.exe run examples/hello.zuno | tee hello.out
-          grep -q "Hello from Axiom!" hello.out
+          $ErrorActionPreference = "Stop"
+
+          & .\target\release\zuno.exe run examples/hello.zuno |
+            Tee-Object -FilePath hello.out
+
+          if ($LASTEXITCODE -ne 0) {
+            throw "Hello example failed."
+          }
+
+          if (-not (Select-String -Path hello.out -Pattern "Hello from Axiom!" -Quiet)) {
+            throw "Expected hello output was not found."
+          }
+
       - name: Compile and run arithmetic example
+        shell: pwsh
         run: |
-          set -euo pipefail
-          ./target/release/zuno.exe run examples/arithmetic.zuno | tee arithmetic.out
-          grep -q "42" arithmetic.out
+          $ErrorActionPreference = "Stop"
+
+          & .\target\release\zuno.exe run examples/arithmetic.zuno |
+            Tee-Object -FilePath arithmetic.out
+
+          if ($LASTEXITCODE -ne 0) {
+            throw "Arithmetic example failed."
+          }
+
+          if (-not (Select-String -Path arithmetic.out -Pattern "42" -Quiet)) {
+            throw "Expected arithmetic output was not found."
+          }
+
       - name: Upload compiler binary
         uses: actions/upload-artifact@v4
         with:
