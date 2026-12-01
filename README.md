@@ -58,7 +58,7 @@ This provides the Windows libraries required for native linking.
 Clone the repository and navigate to its directory:
 
 ```powershell
-git clone [<repository-url>](https://github.com/khaledabbassi92/Rust-Native-Compiler)
+git clone (https://github.com/khaledabbassi92/Rust-Native-Compiler)
 cd Rust-Native-Compiler
 ```
 
